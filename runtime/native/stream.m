@@ -117,7 +117,18 @@ uint64_t dormer_host_line(void) {
                 return Store(line);
             }
             if (eof && !incoming.count && !outstanding) { SceneShutdown(); return 0; }
-            Pump();
+            if (outstanding) { Pump(); continue; }
+            @autoreleasepool {
+                // Drain already queued events before sleeping. The AppKit peek can
+                // itself run Reader's main-queue blocks, so recheck input and EOF.
+                if ([NSApp nextEventMatchingMask:NSEventMaskAny untilDate:NSDate.distantPast
+                                          inMode:NSDefaultRunLoopMode dequeue:NO]) {
+                    Pump();
+                } else if (!incoming.count && !eof) {
+                    // Input, EOF and WebKit sources wake the idle loop early.
+                    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 1.0, true);
+                }
+            }
         }
     }
 }
