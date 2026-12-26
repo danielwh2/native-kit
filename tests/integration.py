@@ -72,7 +72,9 @@ class Server:
         obj = result['structuredContent']
         if 'screenshot' in obj:
             image = obj['screenshot']
-            assert result['content'][1]['type'] == 'image' and result['content'][1]['data'] == image['data']
+            # MCP sends the PNG once, in the image block.
+            assert result['content'][1]['type'] == 'image' and image['data'] is None
+            image['data'] = result['content'][1]['data']
             png = base64.b64decode(image['data'], validate=True)
             assert png.startswith(b'\x89PNG\r\n\x1a\n')
             assert struct.unpack('>II',png[16:24]) == (image['width'],image['height'])

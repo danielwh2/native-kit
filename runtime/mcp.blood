@@ -14,9 +14,16 @@ priv fn content(response: str) -> str {
         return "{\"isError\":true,\"structuredContent\":$response,\"content\":[{\"type\":\"text\",\"text\":${raw(e)}}]}"
     }
     if (parsed.get_field("screenshot") ?? .None) is .Some(img) {
-        let text = parsed.str_or("text", "PNG capture") ?? "PNG capture"
-        let data = raw(img.field("data") ?? img)
-        return "{\"content\":[{\"type\":\"text\",\"text\":${std.json.encode(text)}},{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":$data}],\"structuredContent\":$response}"
+        if (img.get_field("data") ?? .None) is .Some(payload) {
+            let text = parsed.str_or("text", "PNG capture") ?? "PNG capture"
+            let data = raw(payload)
+            // Only the payload span belongs to the image. Equal text elsewhere is user data.
+            let bytes: [u8] = response
+            let start = payload.offset()
+            let prefix = std.text.from_utf8_slice(bytes[0..start]) ?? ""
+            let suffix = std.text.from_utf8_slice(bytes[start + data.len() .. bytes.len]) ?? ""
+            return "{\"content\":[{\"type\":\"text\",\"text\":${std.json.encode(text)}},{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":$data}],\"structuredContent\":${prefix}null$suffix}"
+        }
     }
     "{\"content\":[{\"type\":\"text\",\"text\":${std.json.encode(response)}}],\"structuredContent\":$response}"
 }

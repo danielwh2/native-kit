@@ -127,7 +127,7 @@ Use the absolute path to the extracted executable. The host owns credentials, pr
 {"mcpServers":{"dormer":{"command":"/absolute/path/Dormer/bin/dormer","args":["mcp"]}}}
 ```
 
-For TOML clients use `[mcp_servers.dormer]` with the same `command` and `args`. Initialize the connection and discover tools. Send `tools/call` with `params.name` and `params.arguments`. Check the JSON-RPC `error`, then `result.isError`. Read successful data from `result.structuredContent`. Inline PNGs also appear in MCP image blocks. Prefer a new absolute `output` path when tokens or transport size matter. The host controls which URLs, local roots, profiles, cookies, expressions and files the agent may access.
+For TOML clients use `[mcp_servers.dormer]` with the same `command` and `args`. Initialize the connection and discover tools. Send `tools/call` with `params.name` and `params.arguments`. Check the JSON-RPC `error`, then `result.isError`. Read successful data from `result.structuredContent`. Inline PNGs come only in the MCP image block: `structuredContent.screenshot.data` is `null` there. Prefer a new absolute `output` path when tokens or transport size matter. The host controls which URLs, local roots, profiles, cookies, expressions and files the agent may access.
 
 ## Node and TypeScript
 
@@ -155,7 +155,7 @@ Check `dormer_version() == 2` and use `dormer_request(line, len, out, capacity)`
 | `preview_open`, `preview_navigate`, `preview_resize`, `preview_status` | `tabId`, `url`, `title`, `loading`, `viewport`, `visible`, `backend`, `clockMode`, Scene `reloadRequired` |
 | `preview_act`, `preview_evaluate`, `preview_send` | `value` containing the JSON result |
 | `preview_snapshot` | Status, `dom`, `accessibilityTree`, `interactiveElements`, `consoleEntries`, `networkEntries`, optional PNG. `save` without `output` writes a temporary PNG and returns `screenshotPath` |
-| `preview_capture`, `film_frames` | `text` and `screenshot` with base64 `data`, `mimeType`, `width`, `height`. With `output`, read `screenshotPath`, `width`, `height` |
+| `preview_capture`, `film_frames` | `text` and `screenshot` with base64 `data`, `mimeType`, `width`, `height`. Over MCP `data` is `null` and the PNG is in the image block. With `output`, read `screenshotPath`, `width`, `height` |
 | `preview_trace`, `preview_cookies`, `preview_receive` | Trace returns `consoleEntries` and `networkEntries`. Cookies returns `cookies`. Receive drains `messages` |
 | `preview_wait_for` | `value` set to true on success |
 | `preview_set_cookies` | `written` preference count |

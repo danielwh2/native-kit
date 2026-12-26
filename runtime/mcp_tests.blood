@@ -10,6 +10,18 @@ test "JSON-RPC preserves ids and ignores notifications" {
     }
 }
 
+test "MCP removes only the inline payload and preserves equal strings and session bytes" {
+    let response = r#"{"title":"café","text":"YWJj","screenshot":{"width":3,"data": "YWJj","mimeType":"image/png","height":2},"other":{"data":"YWJj"}}"#
+    let reply = kit.finish("1", response, true)
+    let result = std.json.Cursor.new(reply).field("result")?
+    let fields = result.field("structuredContent")?
+    assert fields.field("screenshot")?.field("data")?.kind()? is .Null
+    assert fields.field("text")?.as_str()? == "YWJj"
+    assert fields.field("other")?.field("data")?.as_str()? == "YWJj"
+    assert result.field("content")?.index(1)?.field("data")?.as_str()? == "YWJj"
+    assert kit.finish("", response, false) == response
+}
+
 test "every registered tool uses explicit typed argument schemas" {
     let items = registry.entries()
     assert items.len() == 30
@@ -66,6 +78,9 @@ test "six Scene tools complete through JSON-RPC on a manual tab" {
         assert std.json.Cursor.new(diff).field("result")?.field("structuredContent")?.field("changed")?.kind()? is .Bool
         let shot = kit.rpc(r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"scene_render","arguments":{"tabId":"child"}}}"#)
         assert std.json.Cursor.new(shot).field("result")?.field("structuredContent")?.field("screenshot")?.field("width")?.as_u64()? == 320
+        let result = std.json.Cursor.new(shot).field("result")?
+        assert result.field("structuredContent")?.field("screenshot")?.field("data")?.kind()? is .Null
+        assert result.field("content")?.index(1)?.field("data")?.as_str()?.len() > 0
         assert shot.contains("image/png")
         assert kit.call("preview_close", r#"{"tabId":"child"}"#).contains("closed")
         assert kit.call("preview_close", "{}").contains("closed")
