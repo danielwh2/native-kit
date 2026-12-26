@@ -2,7 +2,7 @@
 
 Dormer lets Mac apps, scripts and AI agents open web pages, click buttons, inspect layouts and take screenshots. It can also turn a local HTML animation into an MP4.
 
-**Early alpha.** APIs may change. Dormer runs on Apple Silicon Macs with macOS 14 or later.
+**Early alpha.** APIs may change. The full SDK runs on Apple Silicon Macs with macOS 14 or later. Linux has an experimental WebKitGTK and media backend.
 
 ## Which engine should I use?
 
@@ -52,8 +52,14 @@ Look for `{"value":"Waiting"}` before the clock step and `{"value":"Ready"}` aft
 
 The [SDK guide](sdk/README.md) covers setup, examples and limitations. The [benchmarks](BENCHMARKS.md) show where Dormer, Chromium and FFmpeg each perform best.
 
+## Linux
+
+Use `make` on Linux x86-64 with Blood 0.0.19, Clang, pkg-config, the WebKitGTK 4.1 and GTK 3 development packages, and FFmpeg 6.1+ development libraries. The sandbox needs bubblewrap and xdg-dbus-proxy. A Wayland or X11 display is required even for hidden tabs.
+
+Linux offers 24 tools. Scene, the manual clock, the worker and Swift embedding are macOS features. Video encoding uses VAAPI when available, with a software fallback. The background-window test uses sway or Hyprland.
+
 ## Run the tests
 
-Run `make test-scene` for offline engine and embedding tests. Run `make verify` for the full browser, media and SDK suite, including temporary local HTTP fixtures. Full verification also needs Swift 5.9+, Python 3.9+, Node.js 24 and FFmpeg.
+On macOS, run `make test-scene` for offline engine and embedding tests. Run `make verify` for the full browser, media and SDK suite, including temporary local HTTP fixtures. Full verification also needs Swift 5.9+, Python 3.9+, Node.js 24 and FFmpeg.
 
 [Report a bug](https://github.com/danielwh2/dormer/issues) · [MIT license](LICENSE)

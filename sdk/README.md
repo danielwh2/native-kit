@@ -1,6 +1,6 @@
 # Dormer SDK
 
-Use the extracted `Dormer` folder on Apple Silicon, macOS 14+. The SDK includes its runtime. Consumers need no Blood compiler. WebKit requires a logged-in desktop session, including for offscreen capture. In the source repo, run `make package` and change into `dist/Dormer` before trying the commands below.
+Use the extracted `Dormer` folder on Apple Silicon, macOS 14+, or Linux x86-64 with WebKitGTK 4.1. Linux ships `libdormer.so`, the CLI, Python, Node, Rust and C clients. Swift and the six Scene tools require macOS. The SDK includes its runtime. Consumers need no Blood compiler. WebKit requires a logged-in desktop session, including for offscreen capture. In the source repo, run `make package` and change into `dist/Dormer` before trying the commands below.
 
 | Host | Entry point | Lifetime |
 | --- | --- | --- |
@@ -38,6 +38,8 @@ Send `{"v":2,"id":7,"name":"preview_status","arguments":{"tabId":"demo"}}`. Read
 - Use a dedicated UUID `profile` for persistent state. `preview_handoff` with `show:true` reveals that tab for the operator. `show:false` returns the same view to the background. Cookie writes accept a `cookies` map of `dormer_test_` preferences on ephemeral 127.0.0.1 fixtures only. Keep authentication in WebKit and restrict access to sensitive tools in the host.
 
 ## Scene backend
+
+Linux lists only the 24 web and media tools. It rejects Scene-only options with `unsupported_backend`. Use WebKit with a Wayland or X11 display.
 
 `preview_open` defaults to `backend: "wk"`. Use WebKit for HTTP(S), native views, cookies, uploads, IPC and trusted input. WebKit exposes approximate queries, structural diffs, basic audits and current viewport PNGs with `capability: "wk_approx"`. Check `skippedChecks` before treating an empty audit as a pass. A WebKit audit covers the first 500 visible elements and sets `truncated` when more remain.
 
@@ -137,7 +139,7 @@ For concurrency use `import { Session } from './lib/index.mjs'`, then `const kit
 
 ## C and Rust
 
-Compile the catalog example with `clang examples/catalog.c -Iinclude -Llib -ldormer -Wl,-rpath,@loader_path/lib -o catalog` and run `./catalog`. Keep the header and library from the same build. Sign the library with your app for distribution. The Rust example uses the same ABI.
+Compile the catalog example with `clang examples/catalog.c -Iinclude -Llib -ldormer -Wl,-rpath,@loader_path/lib -o catalog` and run `./catalog`. On Linux use `-Wl,-rpath,'$ORIGIN/lib'` in place of the macOS rpath. Keep the header and library from the same build. Sign the library with your app for distribution. The Rust example uses the same ABI.
 
 ```sh
 rustc --edition 2021 examples/embed.rs -L lib -C link-arg=-Wl,-rpath,@loader_path/lib -o embed

@@ -12,7 +12,7 @@ test "JSON-RPC preserves ids and ignores notifications" {
 
 test "every registered tool uses explicit typed argument schemas" {
     let items = registry.entries()
-    assert items.len() == 30
+    assert items.len() == if std.os.macos() { 30 } else { 24 }
     for item in items {
         assert item.tool.has_registered_keys()
         assert item.version == if item.domain == "scene" { 3 } else { 2 }
@@ -50,6 +50,7 @@ test "protocol rejects unsupported routes and ambiguous scene operations" {
 }
 
 test "six Scene tools complete through JSON-RPC on a manual tab" {
+    if !std.os.macos() { return }
     provide { kit.Native } {
         let opened = kit.rpc(r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"preview_open","arguments":{"backend":"scene","clock":"manual","url":"about:blank","width":160,"height":90}}}"#)
         assert std.json.Cursor.new(opened).field("result")?.field("structuredContent")?.field("backend")?.as_str()? == "scene"
@@ -69,5 +70,26 @@ test "six Scene tools complete through JSON-RPC on a manual tab" {
         assert shot.contains("image/png")
         assert kit.call("preview_close", r#"{"tabId":"child"}"#).contains("closed")
         assert kit.call("preview_close", "{}").contains("closed")
+    }
+}
+
+test "Linux lists no Scene tools and rejects Scene-only options" {
+    for item in registry.entries() { assert std.os.macos() || item.domain != "scene" }
+    for args in [
+        r#"{"url":"about:blank","backend":"scene"}"#,
+        r#"{"url":"about:blank","clock":"manual"}"#,
+        r#"{"output":"/tmp/out.mp4","codec":"h264","iosurfaceIds":[1]}"#,
+        r#"{"output":"/tmp/out.mp4","codec":"h264","sceneTabId":"demo"}"#,
+    ] {
+        assert registry.unsupported(std.json.Cursor.new(args))?.is_empty() == std.os.macos()
+    }
+    if !std.os.macos() {
+        provide { kit.Native } {
+            assert kit.call("scene_query", "{}").contains("Unknown tool")
+            assert kit.call("preview_open", r#"{"url":"about:blank","backend":"scene"}"#).contains("unsupported_backend")
+        }
+    }
+    for args in [r#"{"url":"about:blank","backend":"auto"}"#, r#"{"path":"/tmp/in.mp4"}"#] {
+        assert registry.unsupported(std.json.Cursor.new(args))?.is_empty()
     }
 }

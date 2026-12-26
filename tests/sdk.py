@@ -7,6 +7,12 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
+
+DARWIN = sys.platform == 'darwin'
+RPATH = '@loader_path/lib' if DARWIN else '$ORIGIN/lib'
+# Linux links no Scene kernel, so its catalog omits these documented tools.
+SCENE = {'scene_query', 'scene_diff', 'scene_audit', 'tab_fork', 'clock_step', 'scene_render'}
 
 from integration import site
 
@@ -77,8 +83,15 @@ def check_mcp(package, catalog, output):
 def main():
     with tempfile.TemporaryDirectory(prefix='dormer sdk ') as directory:
         tmp = Path(directory).resolve()
-        run(tmp, 'ditto', '-x', '-k', Path(sys.argv[1]).resolve(), tmp)
+        archive = Path(sys.argv[1]).resolve()
+        if DARWIN:
+            run(tmp, 'ditto', '-x', '-k', archive, tmp)
+        else:
+            with zipfile.ZipFile(archive) as bundle:
+                bundle.extractall(tmp)
         package = tmp / 'Dormer'
+        if not DARWIN:
+            (package / 'bin/dormer').chmod(0o755)
         # Panic locations and Mach-O debug maps must not identify the builder.
         for product in package.rglob('*'):
             if product.is_file():
@@ -109,19 +122,21 @@ def main():
         results = guide.split('## Tool results\n', 1)[1]
         documented = [name for line in results.splitlines() if line.startswith('| `')
                       for name in re.findall(r'`([^`]+)`', line.split('|')[1])]
-        assert sorted(documented) == sorted(names), documented
+        assert len(catalog) == (30 if DARWIN else 24)
+        assert sorted(documented) == sorted(names | (set() if DARWIN else SCENE)), documented
         run(package, 'clang', '-Wall', '-Wextra', '-Werror', 'examples/catalog.c',
-            '-Iinclude', '-Llib', '-ldormer', '-Wl,-rpath,@loader_path/lib', '-o', 'catalog')
+            '-Iinclude', '-Llib', '-ldormer', f'-Wl,-rpath,{RPATH}', '-o', 'catalog')
         assert json.loads(run(package, './catalog')) == catalog
-        check_scene(package)
-        run(package, sys.executable, '-B', Path(__file__).with_name('worker.py').resolve(),
-            env=dict(os.environ, DORMER_TEST_SDK=str(package)))
+        if DARWIN:
+            check_scene(package)
+            run(package, sys.executable, '-B', Path(__file__).with_name('worker.py').resolve(),
+                env=dict(os.environ, DORMER_TEST_SDK=str(package)))
         output = tmp / 'web capture.png'
         with site(public) as url:
             check_python(package, url, output, catalog)
             rustc = os.environ.get('RUSTC', str(Path.home() / '.cargo/bin/rustc'))
             run(package, rustc, '--edition', '2021', 'examples/embed.rs', '-L', 'lib',
-                '-C', 'link-arg=-Wl,-rpath,@loader_path/lib', '-o', 'embed')
+                '-C', f'link-arg=-Wl,-rpath,{RPATH}', '-o', 'embed')
             assert 'closed' in run(package, './embed', url)
         check_mcp(package, catalog, output)
         node = """
@@ -135,13 +150,14 @@ def main():
         assert run(package, 'node', 'examples/session.mts').strip() == 'one, two'
         assert all(item['_meta']['version'] == (3 if item['_meta']['capability'] == 'scene' else 2) for item in catalog)
         print('Extracted CLI, C, Python, Rust, Node, TypeScript and MCP passed', flush=True)
-        # Cold Swift module compilation can exceed the client's runtime deadline.
-        options = ['--package-path', 'examples/Desktop', '-c', 'release']
-        subprocess.run(['swift', 'build', '--jobs', os.environ.get('JOBS', '2'), *options],
-                       cwd=package, timeout=600, check=True)
-        desktop = run(package, 'swift', 'run', '--skip-build', *options, 'Desktop', '--check')
-        assert 'Desktop embedding passed' in desktop
-        print(desktop.strip())
+        if DARWIN:
+            # Cold Swift module compilation can exceed the client's runtime deadline.
+            options = ['--package-path', 'examples/Desktop', '-c', 'release']
+            subprocess.run(['swift', 'build', '--jobs', os.environ.get('JOBS', '2'), *options],
+                           cwd=package, timeout=600, check=True)
+            desktop = run(package, 'swift', 'run', '--skip-build', *options, 'Desktop', '--check')
+            assert 'Desktop embedding passed' in desktop
+            print(desktop.strip())
 
 
 if __name__ == '__main__':

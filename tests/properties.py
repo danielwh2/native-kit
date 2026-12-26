@@ -1,6 +1,7 @@
 """Differential properties. Use WebKit as the oracle for supported DOM operations."""
 from itertools import product
 import json
+import sys
 
 
 def dom_edits(call):
@@ -49,8 +50,9 @@ def response_order(run):
             expected[key] = (field, value)
             requests.append(dict(name=name, arguments=dict(tabId=str(tab), **args)))
 
+        engine = dict(backend='scene', clock='manual') if sys.platform=='darwin' else {}
         for tab in range(3):
-            add('preview_open', tab, 'tabId', str(tab), url='about:blank', backend='scene', clock='manual')
+            add('preview_open', tab, 'tabId', str(tab), url='about:blank', **engine)
         for i in range(count - 6):
             tab = i % 3
             if i % 5 == 0:

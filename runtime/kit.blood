@@ -37,6 +37,8 @@ pub fn dispatch(name: str, args: str) -> u64 needs { Native } {
         if name != item.tool.name { continue }
         let issue = registry.validate(item, data) ?? "Invalid arguments"
         if !issue.is_empty() { return Native.save(error(issue)) }
+        let missing = registry.unsupported(data) ?? ""
+        if !missing.is_empty() { return Native.save("{\"error\":${std.json.encode(missing)},\"code\":\"unsupported_backend\"}") }
         let script = if item.domain == "web" { web.script(item.tool.name) } else { "" }
         return Native.perform(item.domain, name, args, script)
     }
